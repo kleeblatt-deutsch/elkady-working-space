@@ -1,0 +1,436 @@
+/* Elkady Working Space Online
+ * One static page, two sides: the teacher creates a room, the student joins it.
+ * No build step, no backend, no keys. */
+
+:root {
+  --paper: #f4efec;
+  --paper-2: #fdfcfb;
+  --ink: #1c1a19;
+  --ink-2: rgba(28, 26, 25, 0.7);
+  --ink-3: rgba(28, 26, 25, 0.5);
+  --hairline: rgba(28, 26, 25, 0.12);
+  --muted: #efe8e3;
+  --red: #c8102e;
+  --gold: #c9a227;
+  --black: #14110f;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --font-display: "Aime", Georgia, "Times New Roman", serif;
+  --font-text: -apple-system, "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 18px 18px calc(28px + env(safe-area-inset-bottom));
+}
+
+/* --- brand header ------------------------------------------------- */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: env(safe-area-inset-top);
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+}
+
+.brand-flag {
+  display: inline-flex;
+  direction: ltr;
+  flex-direction: column;
+  width: 22px;
+  height: 16px;
+  border: 1px solid var(--hairline);
+  flex: 0 0 auto;
+}
+
+.brand-flag i {
+  flex: 1;
+}
+
+.brand-flag i:nth-child(1) {
+  background: var(--black);
+}
+
+.brand-flag i:nth-child(2) {
+  background: var(--red);
+}
+
+.brand-flag i:nth-child(3) {
+  background: var(--gold);
+}
+
+.brand-credit {
+  margin-inline-start: auto;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  direction: ltr;
+}
+
+.stripe {
+  display: flex;
+  direction: ltr;
+  height: 3px;
+  margin: 12px 0 20px;
+}
+
+.stripe i {
+  flex: 1;
+}
+
+.stripe i:nth-child(1) {
+  background: var(--black);
+}
+
+.stripe i:nth-child(2) {
+  background: var(--red);
+}
+
+.stripe i:nth-child(3) {
+  background: var(--gold);
+}
+
+/* --- headings ----------------------------------------------------- */
+
+.kicker {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+/* --- cards -------------------------------------------------------- */
+
+.card {
+  margin-top: 18px;
+  padding: 15px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.card-accent {
+  border-inline-start: 3px solid var(--black);
+}
+
+.field {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row-main > .btn {
+  flex: 1 1 45%;
+}
+
+.row-more {
+  gap: 6px;
+}
+
+.row-more .btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+input[type="text"] {
+  flex: 1 1 150px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+input[type="text"]:focus-visible,
+.btn:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:active {
+  transform: scale(0.985);
+}
+
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-2);
+}
+
+.btn-wa {
+  border-color: #25d366;
+  color: #0f7a42;
+}
+
+.btn-danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.btn-quiet {
+  color: var(--ink-3);
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--red);
+}
+
+/* --- room cards --------------------------------------------------- */
+
+.rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.room {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px 16px;
+  border: 1px solid var(--hairline);
+  border-inline-start: 3px solid var(--black);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.room-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.room-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.room-date {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.link {
+  display: block;
+  direction: ltr;
+  text-align: left;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: break-all;
+  color: var(--ink-2);
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  text-decoration: none;
+}
+
+.direct {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-3);
+  word-break: break-all;
+  text-align: left;
+}
+
+.direct span {
+  display: block;
+}
+
+.direct a {
+  color: var(--ink-3);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
+
+.confirm p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.empty {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+/* --- chips, steps, footer ----------------------------------------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.steps {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.steps b {
+  font-weight: 600;
+}
+
+.hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+.section-title {
+  margin: 24px 0 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+footer {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+/* --- student side -------------------------------------------------- */
+
+.join-card {
+  margin-top: 22px;
+  padding: 18px 16px;
+  border: 1px solid var(--hairline);
+  border-inline-start: 3px solid var(--red);
+  border-radius: var(--radius);
+  background: var(--paper-2);
+}
+
+.join-room {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.join-form {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.join-form input {
+  flex: 1 1 auto;
+}
+
+.or {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.or a {
+  color: var(--ink-2);
+}
