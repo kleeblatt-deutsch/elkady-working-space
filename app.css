@@ -489,3 +489,14 @@ details.named form {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.25; }
 }
+
+/* One primary action, big enough to hit on a phone or a laptop. */
+.btn-big {
+  min-height: 56px;
+  padding: 1rem 1.1rem;
+  font-size: 1.06rem;
+}
+.btn-big:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

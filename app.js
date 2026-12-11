@@ -253,6 +253,13 @@
    * and the microphone in the browser and saves a .webm on this device. */
   var rec = {
     active: false,
+    starting: false,
+    mode: "",
+    roomUrl: "",
+    pipWin: null,
+    pipPanel: null,
+    savedName: "",
+    pipError: "",
     startedAt: 0,
     error: "",
     recorder: null,
@@ -262,6 +269,8 @@
     audioCtx: null,
     timer: null
   };
+
+  function roomCard(room) {  };
 
   function roomCard(room) {
     var id = esc(room.id);
@@ -311,6 +320,64 @@
     );
   }
 
+  /* One primary action: record the screen and land in the class. */
+  function classCard() {
+    if (rec.active || rec.starting) return recordingConsole();
+    ensureDefaultRoom();
+    return (
+      '<section class="card card-accent">' +
+      '<button type="button" class="btn btn-primary btn-wide btn-big" data-action="class-start">Start class &amp; record</button>' +
+      '<p class="hint-line" dir="ltr">One press: your screen and your voice start recording, and the class opens in a new tab. ' +
+      "The room's own Record &amp; Transcribe records only the participants, never your screen. This button records your screen, " +
+      'so the document you open is in the video.</p>' +
+      '<div class="row row-more">' +
+      '<button type="button" class="btn" data-action="enter-default">Open my room only</button>' +
+      '<button type="button" class="btn btn-quiet" data-action="rec-start">Record screen only</button>' +
+      "</div>" +
+      '<p class="hint-line" dir="ltr">One press records your screen and your voice, and puts the Stop button in a small window that stays on top. ' +
+      'Press "Open the class" there and you are in the room, with Stop still in reach.</p>' +
+      (rec.savedName ? '<p class="hint-line" dir="ltr">Saved: ' + esc(rec.savedName) + "</p>" : "") +
+      (rec.error ? '<p class="error" dir="ltr">' + esc(rec.error) + "</p>" : "") +
+      "</section>"
+    );
+  }
+
+  function recordingConsole() {
+    var live = rec.active;
+    var out = ['<section class="card card-accent rec-card">'];
+    if (live) {
+      out.push('<p class="rec-live" dir="ltr"><span class="rec-dot" aria-hidden="true"></span>Recording <b data-rec-timer>' +
+        clock(rec.startedAt) + "</b></p>");
+    } else {
+      out.push('<p class="rec-live" dir="ltr" style="color:#6b625c">Starting the recording\u2026</p>');
+    }
+    out.push('<button type="button" class="btn btn-danger btn-wide btn-big" data-action="rec-stop"' +
+      (live ? "" : " disabled") + ">Stop recording</button>");
+    if (live) {
+      out.push('<p class="hint-line" dir="ltr">' +
+        (rec.mode === "class"
+          ? "The class is open in the other tab. Keep this page open: closing it ends the recording."
+          : "Keep this page open: closing it ends the recording.") +
+        "</p>");
+      out.push('<div class="row row-more">' +
+        (rec.mode === "class" && rec.roomUrl
+          ? '<a class="btn" href="' + esc(rec.roomUrl) + '" target="_blank" rel="noopener noreferrer">Open the class</a>'
+          : "") +
+        (stopPanelDoc()
+          ? ""
+          : '<button type="button" class="btn" data-action="rec-float">Show floating Stop button</button>') +
+        "</div>");
+      if (!stopPanelDoc()) {
+        out.push('<p class="hint-line" dir="ltr">The floating Stop window did not open' +
+          (rec.pipError ? " (" + esc(rec.pipError) + ")" : "") +
+          ". Use the Stop button above, or press Show floating Stop button.</p>");
+      }
+    }
+    if (rec.error) out.push('<p class="error" dir="ltr">' + esc(rec.error) + "</p>");
+    out.push("</section>");
+    return out.join("");
+  }
+
   function renderTeacher() {
     var rooms = readRooms();
     root.innerHTML =
@@ -318,24 +385,7 @@
       '<p class="kicker">Classroom</p>' +
       '<h1 class="title">' + esc(CONFIG.brand) + "</h1>" +
       '<p class="lead">لكل فصل غرفة بلينك ثابت: تاخده، تبعته على واتساب، والطلبة يدخلوا من غير حساب.</p>' +
-      '<section class="card card-accent">' +
-      '<button type="button" class="btn btn-primary btn-wide" data-action="enter-default">Open my room</button>' +
-      '<p class="hint-line" dir="ltr">' +
-      (defaultRoom()
-        ? "Your room is ready. Students join with the link below."
-        : "The first press creates your room and remembers it.") +
-      "</p>" +
-      "</section>" +
-      '<section class="card rec-card">' +
-      '<button type="button" class="btn btn-wide ' + (rec.active ? "btn-danger" : "btn-primary") + '" data-action="' + (rec.active ? "rec-stop" : "rec-start") + '">' +
-      (rec.active ? "Stop recording" : "Record my screen") +
-      "</button>" +
-      (rec.active
-        ? '<p class="rec-live" dir="ltr"><span class="rec-dot" aria-hidden="true"></span>Recording <b id="rec-timer">' + clock(rec.startedAt) + "</b></p>"
-        : "") +
-      '<p class="hint-line" dir="ltr">Records your screen and your voice, so the document you open is in the video. Your browser asks which screen or window to record. The room\'s own Record button only records the participants.</p>' +
-      (rec.error ? '<p class="error" dir="ltr">' + esc(rec.error) + "</p>" : "") +
-      "</section>" +
+      classCard() +
       '<details class="named">' +
       "<summary>Name a class (optional)</summary>" +
       '<form data-form="create">' +
@@ -448,26 +498,197 @@
   function recFail(message) {
     rec.error = message;
     rec.active = false;
+    rec.starting = false;
+    closeStopPanel();
     render();
   }
 
-  function startScreenRecording() {
-    if (rec.active) return;
-    rec.error = "";
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      recFail("This browser cannot record the screen. Open the page in Chrome on a computer.");
+  function canRecord() {
+    if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) return true;
+    recFail("This browser cannot record the screen. Open the page in Chrome or Edge on a computer.");
+    return false;
+  }
+
+  /* --- the floating Stop control ------------------------------------ *
+   * The class runs in its own tab, so the Stop button has to stay
+   * reachable from there. The teacher page stays open as the console, and
+   * on top of that we open a small always-on-top window with the timer and
+   * one big Stop button: Document Picture-in-Picture where the browser has
+   * it (Chrome and Edge), a small popup window otherwise. */
+
+  function stopPanelDoc() {
+    return rec.pipWin && !rec.pipWin.closed ? rec.pipWin : null;
+  }
+
+  function buildStopPanel(win) {
+    var doc = win.document;
+    try { doc.title = "Recording"; } catch (e) {}
+    doc.body.innerHTML = "";
+    doc.body.style.cssText =
+      "margin:0;background:#14110f;color:#fff;font:16px -apple-system,system-ui,'Segoe UI',sans-serif";
+    var box = doc.createElement("div");
+    box.style.cssText = "display:flex;flex-direction:column;gap:9px;padding:12px 14px";
+    box.innerHTML =
+      '<div dir="ltr" style="display:flex;align-items:center;gap:8px;font-size:14px;opacity:.85">' +
+      '<span style="width:10px;height:10px;border-radius:50%;background:#e5484d"></span>Recording <b data-rec-timer>00:00</b></div>' +
+      '<button type="button" data-pip-class style="font:600 15px -apple-system,system-ui,sans-serif;padding:9px;border:1px solid #4a423c;border-radius:10px;background:#241f1b;color:#fff;cursor:pointer">Open the class</button>' +
+      '<button type="button" data-pip-stop style="font:600 17px -apple-system,system-ui,sans-serif;padding:11px;border:0;border-radius:10px;background:#e5484d;color:#fff;cursor:pointer">Stop recording</button>' +
+      '<div dir="ltr" style="font-size:12px;opacity:.6">Keep this window open until you press Stop.</div>';
+    doc.body.appendChild(box);
+    box.querySelector("[data-pip-stop]").addEventListener("click", function () {
+      stopScreenRecording();
+    });
+    box.querySelector("[data-pip-class]").addEventListener("click", function () {
+      openClassTab(true);
+    });
+    rec.pipPanel = box;
+    updateTimers();
+  }
+
+  function requestStopPanel() {
+    if (stopPanelDoc()) return;
+    var api = window.documentPictureInPicture;
+    if (api && api.requestWindow) {
+      try {
+        api.requestWindow({ width: 330, height: 150 }).then(function (win) {
+          if (!rec.active && !rec.starting) { try { win.close(); } catch (e) {} return; }
+          rec.pipWin = win;
+          buildStopPanel(win);
+          win.addEventListener("pagehide", function () {
+            rec.pipWin = null;
+            rec.pipPanel = null;
+            if (rec.active) render();
+          });
+          render();
+        }, function (err) {
+          rec.pipError = (err && err.name) || "blocked";
+          openStopPopup();
+          render();
+        });
+        return;
+      } catch (e) {}
+    }
+    openStopPopup();
+  }
+
+  function openStopPopup() {
+    if (stopPanelDoc()) return;
+    var win = null;
+    try { win = window.open("", "elkady-recorder", "width=330,height=180"); } catch (e) { win = null; }
+    if (!win) {
+      rec.pipError = rec.pipError || "popup blocked";
       return;
     }
+    rec.pipWin = win;
+    rec.pipError = "";
+    buildStopPanel(win);
+  }
+
+  function closeStopPanel() {
+    var win = rec.pipWin;
+    rec.pipWin = null;
+    rec.pipPanel = null;
+    if (win && !win.closed) { try { win.close(); } catch (e) {} }
+  }
+
+  function updateTimers() {
+    var text = clock(rec.startedAt);
+    var list = document.querySelectorAll("[data-rec-timer]");
+    var i;
+    for (i = 0; i < list.length; i++) list[i].textContent = text;
+    var win = stopPanelDoc();
+    if (win) {
+      try {
+        var inner = win.document.querySelectorAll("[data-rec-timer]");
+        for (i = 0; i < inner.length; i++) inner[i].textContent = text;
+      } catch (e) {}
+    }
+  }
+
+  function flashStopPanel(name) {
+    var win = stopPanelDoc();
+    if (!win) return;
+    try {
+      win.document.body.innerHTML =
+        '<div dir="ltr" style="padding:16px;font:15px -apple-system,system-ui,sans-serif;color:#fff;background:#14110f">' +
+        (name ? "Saved \u2713" : "Nothing was saved.") +
+        (name ? '<div style="opacity:.65;font-size:12px;margin-top:6px;word-break:break-all">' + esc(name) + "</div>" : "") +
+        "</div>";
+    } catch (e) {}
+    rec.pipPanel = null;
+    window.setTimeout(function () { closeStopPanel(); }, 2500);
+  }
+
+  /* --- recording ---------------------------------------------------- */
+
+  function startScreenRecording() {
+    if (rec.active || rec.starting) return;
+    rec.error = "";
+    rec.savedName = "";
+    if (!canRecord()) return;
+    rec.starting = true;
+    rec.mode = "screen";
+    rec.roomUrl = "";
+    render();
+    requestStopPanel();
+    captureScreen(function () { render(); });
+  }
+
+  /* One press: record the screen, then land in his own room. The room opens
+   * in its own tab first, from this click, because a window opened after an
+   * await would be blocked; it is filled in once the recording is running. */
+  function startClassRecording(btn) {
+    if (rec.active || rec.starting) return;
+    rec.error = "";
+    rec.savedName = "";
+    rec.mode = "class";
+    if (!canRecord()) return;
+    var room = ensureDefaultRoom();
+    rec.roomUrl = teacherUrl(room.id);
+    rec.starting = true;
+    // One press gives the page one user gesture. It goes to the floating Stop
+    // window, because that is the control he needs while the class runs; the
+    // class tab opens from that window's own button.
+    requestStopPanel();
+    render();
+    captureScreen(function () {
+      openClassTab(false);
+      render();
+    });
+  }
+
+  /* The class in its own tab. Called from the floating window's button, so it
+   * carries that click. */
+  function openClassTab(force) {
+    if (!rec.roomUrl) return false;
+    var win = null;
+    try { win = window.open(rec.roomUrl, "elkady-class"); } catch (e) { win = null; }
+    if (win) { try { win.focus(); } catch (e) {} return true; }
+    return false;
+  }
+
+  function captureScreen(onStarted) {
     var displayOptions = { video: { frameRate: 30 }, audio: true };
     navigator.mediaDevices.getDisplayMedia(displayOptions).then(function (display) {
       rec.display = display;
       // The microphone is separate from the screen capture; a refusal is not fatal.
       return navigator.mediaDevices.getUserMedia({ audio: true, video: false })
         .then(function (mic) { rec.mic = mic; }, function () { rec.mic = null; })
-        .then(function () { beginRecording(display); });
+        .then(function () {
+          var started = beginRecording(display);
+          rec.starting = false;
+          if (!started) {
+            closeStopPanel();
+            render();
+            return;
+          }
+          if (onStarted) onStarted();
+        });
     }).catch(function (err) {
+      rec.starting = false;
+      closeStopPanel();
       if (err && err.name === "NotAllowedError") {
-        recFail("Screen recording was cancelled. Press the button again and pick a screen or window.");
+        recFail("Screen recording was cancelled, so nothing was recorded. Press the button again and pick a screen.");
       } else {
         recFail("The screen could not be captured: " + ((err && err.name) || "unknown error"));
       }
@@ -505,8 +726,8 @@
     try {
       rec.recorder = new MediaRecorder(stream, options);
     } catch (e) {
-      recFail("Recording could not start in this browser.");
-      return;
+      rec.error = "Recording could not start in this browser.";
+      return false;
     }
     rec.chunks = [];
     rec.recorder.ondataavailable = function (event) {
@@ -518,19 +739,16 @@
     rec.recorder.start(1000);
     rec.active = true;
     rec.startedAt = Date.now();
-    render();
     if (rec.timer) window.clearInterval(rec.timer);
-    rec.timer = window.setInterval(function () {
-      var el = document.getElementById("rec-timer");
-      if (!el) return;
-      el.textContent = clock(rec.startedAt);
-    }, 1000);
+    rec.timer = window.setInterval(updateTimers, 1000);
+    updateTimers();
+    return true;
   }
 
   function stopScreenRecording() {
     if (rec.recorder && rec.recorder.state !== "inactive") {
       rec.recorder.stop();
-    } else {
+    } else if (rec.active) {
       finishRecording();
     }
   }
@@ -540,6 +758,8 @@
     rec.chunks = [];
     releaseRecorderStreams();
     rec.active = false;
+    rec.starting = false;
+    rec.savedName = "";
     if (rec.timer) { window.clearInterval(rec.timer); rec.timer = null; }
     if (blob.size) {
       var d = new Date();
@@ -554,9 +774,12 @@
       a.remove();
       window.setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       teacherUi.error = "";
+      rec.error = "";
+      rec.savedName = name;
     } else {
       rec.error = "Nothing was recorded. Try again and let it run for a few seconds.";
     }
+    flashStopPanel(rec.savedName);
     render();
   }
 
@@ -584,22 +807,26 @@
     return rooms.filter(function (room) { return room.id === id; })[0] || null;
   }
 
-  function openDefaultRoom() {
+  function ensureDefaultRoom() {
     var room = defaultRoom();
-    if (!room) {
-      var now = new Date().toISOString();
-      var rooms = readRooms();
-      room = {
-        id: newRoomId("My room"),
-        name: "My room",
-        createdAt: now,
-        updatedAt: now,
-        isDefault: true
-      };
-      rooms.unshift(room);
-      writeRooms(rooms);
-      setDefaultRoomId(room.id);
-    }
+    if (room) return room;
+    var now = new Date().toISOString();
+    var rooms = readRooms();
+    room = {
+      id: newRoomId("My room"),
+      name: "My room",
+      createdAt: now,
+      updatedAt: now,
+      isDefault: true
+    };
+    rooms.unshift(room);
+    writeRooms(rooms);
+    setDefaultRoomId(room.id);
+    return room;
+  }
+
+  function openDefaultRoom() {
+    var room = ensureDefaultRoom();
     enterRoom(room.id, CONFIG.teacherName);
   }
 
@@ -673,6 +900,15 @@
       openDefaultRoom();
       return;
     }
+    if (action === "class-start") {
+      startClassRecording(btn);
+      return;
+    }
+    if (action === "rec-float") {
+      requestStopPanel();
+      render();
+      return;
+    }
     if (action === "rec-start") {
       startScreenRecording();
       return;
@@ -726,6 +962,12 @@
       teacherUi.confirming = "";
       render();
     }
+  });
+
+  window.addEventListener("beforeunload", function (event) {
+    if (!rec.active) return;
+    event.preventDefault();
+    event.returnValue = "";
   });
 
   window.addEventListener("hashchange", render);

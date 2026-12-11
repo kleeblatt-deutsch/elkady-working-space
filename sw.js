@@ -1,4 +1,4 @@
-const VERSION = 'ews-offline-v3';
+const VERSION = 'ews-offline-v5';
 const ASSETS = [
   "./",
   "./index.html",
