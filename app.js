@@ -73,7 +73,7 @@
   }
 
   function newRoomId(name) {
-    return [CONFIG.provider.roomPrefix, slugify(name), token(6), today()].join("-");
+    return [CONFIG.provider.roomPrefix, slugify(name), token(8), today()].join("-");
   }
 
   /* ?lang=en forces the Jitsi interface to English for every visitor, whatever
@@ -267,7 +267,7 @@
         "<p dir=\"auto\">Delete this class? The room stays on the server, only this entry goes away.</p>" +
         '<div class="row">' +
         '<button type="button" class="btn btn-danger" data-action="delete-yes" data-id="' + id + '">Yes, delete</button>' +
-        '<button type="button" class="btn" data-action="cancel">Abbrechen</button>' +
+        '<button type="button" class="btn" data-action="cancel">Cancel</button>' +
         "</div></div>";
     }
 
@@ -303,6 +303,15 @@
       '<h1 class="title">' + esc(CONFIG.brand) + "</h1>" +
       '<p class="lead">لكل فصل غرفة بلينك ثابت: تاخده، تبعته على واتساب، والطلبة يدخلوا من غير حساب.</p>' +
       '<section class="card card-accent">' +
+      '<button type="button" class="btn btn-primary btn-wide" data-action="enter-default">Open my room</button>' +
+      '<p class="hint-line">' +
+      (defaultRoom()
+        ? "Your room is ready. Students join with the link below."
+        : "The first press creates your room and remembers it.") +
+      "</p>" +
+      "</section>" +
+      '<details class="named">' +
+      "<summary>Name a class (optional)</summary>" +
       '<form data-form="create">' +
       '<label class="field" for="class-name">Class or group</label>' +
       '<div class="row">' +
@@ -310,7 +319,7 @@
       '<button type="submit" class="btn btn-primary">Create room</button>' +
       "</div>" +
       (teacherUi.error ? '<p class="error">' + esc(teacherUi.error) + "</p>" : "") +
-      "</form></section>" +
+      "</form></details>" +
       '<div class="rooms">' +
       (rooms.length ? rooms.map(roomCard).join("") : '<p class="empty" dir="auto">No class yet. Type a name above and you get a room link right away.</p>') +
       "</div>" +
@@ -388,6 +397,42 @@
     window.scrollTo(0, 0);
   }
 
+  /* The one room he opens with a single press. Its id is stored on this device
+   * so later presses reuse it and the student link never changes. */
+  function defaultRoomId() {
+    try { return localStorage.getItem("ews-default.v1") || ""; } catch (e) { return ""; }
+  }
+
+  function setDefaultRoomId(id) {
+    try { localStorage.setItem("ews-default.v1", id); } catch (e) {}
+  }
+
+  function defaultRoom() {
+    var id = defaultRoomId();
+    if (!id) return null;
+    var rooms = readRooms();
+    return rooms.filter(function (room) { return room.id === id; })[0] || null;
+  }
+
+  function openDefaultRoom() {
+    var room = defaultRoom();
+    if (!room) {
+      var now = new Date().toISOString();
+      var rooms = readRooms();
+      room = {
+        id: newRoomId("My room"),
+        name: "My room",
+        createdAt: now,
+        updatedAt: now,
+        isDefault: true
+      };
+      rooms.unshift(room);
+      writeRooms(rooms);
+      setDefaultRoomId(room.id);
+    }
+    enterRoom(room.id, CONFIG.teacherName);
+  }
+
   function createRoom(name) {
     var clean = String(name || "").replace(/\s+/g, " ").trim();
     if (!clean) {
@@ -454,6 +499,10 @@
       render();
       return;
     }
+    if (action === "enter-default") {
+      openDefaultRoom();
+      return;
+    }
     if (!room) return;
 
     if (action === "copy") {
@@ -495,6 +544,7 @@
     }
     if (action === "delete-yes") {
       writeRooms(rooms.filter(function (item) { return item.id !== room.id; }));
+      if (defaultRoomId() === room.id) setDefaultRoomId("");
       teacherUi.confirming = "";
       render();
     }

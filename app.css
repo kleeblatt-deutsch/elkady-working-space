@@ -434,3 +434,31 @@ footer {
 .or a {
   color: var(--ink-2);
 }
+
+/* Teacher screen: one primary action, naming a class is optional. */
+.btn-wide {
+  width: 100%;
+  justify-content: center;
+}
+.hint-line {
+  margin: 0.65rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #6b625c;
+  text-align: center;
+}
+details.named {
+  margin: 1rem 0;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid rgba(20, 17, 15, 0.1);
+  border-radius: 14px;
+  background: #fffdfb;
+}
+details.named summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #3a322c;
+}
+details.named form {
+  margin-top: 0.8rem;
+}
