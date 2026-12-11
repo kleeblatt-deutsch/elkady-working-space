@@ -102,8 +102,8 @@
     "config.startWithAudioMuted=false",
     "config.localRecording.enabled=true",
     "config.toolbarButtons=" + encodeURIComponent(JSON.stringify([
-      "microphone", "camera", "desktop", "chat", "recording",
-      "raisehand", "participants-pane", "tileview", "fullscreen", "hangup",
+      "microphone", "camera", "desktop", "raisehand", "chat", "participants-pane",
+      "recording", "tileview", "fullscreen", "hangup",
       "select-background", "settings", "mute-everyone", "security", "invite", "more"
     ]))
   ].join("&");
