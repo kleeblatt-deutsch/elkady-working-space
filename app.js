@@ -119,8 +119,9 @@
   /* The teacher's own way in: the room itself, with his name filled in, so he
    * is first in and holds the moderator role. */
   function teacherUrl(roomId) {
-    // His own way in skips Jitsi's prejoin, so one press lands him in the room.
-    return roomUrl(roomId) + roomHash(CONFIG.teacherName) + "&config.prejoinConfig.enabled=false";
+    // Note: ffmuc ignores config.prejoinConfig.enabled from the URL hash, so his
+    // own entry still passes Jitsi's prejoin with the name already filled in.
+    return roomUrl(roomId) + roomHash(CONFIG.teacherName);
   }
 
   function joinUrl(roomId) {
