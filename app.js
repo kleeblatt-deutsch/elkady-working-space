@@ -119,7 +119,8 @@
   /* The teacher's own way in: the room itself, with his name filled in, so he
    * is first in and holds the moderator role. */
   function teacherUrl(roomId) {
-    return roomUrl(roomId) + roomHash(CONFIG.teacherName);
+    // His own way in skips Jitsi's prejoin, so one press lands him in the room.
+    return roomUrl(roomId) + roomHash(CONFIG.teacherName) + "&config.prejoinConfig.enabled=false";
   }
 
   function joinUrl(roomId) {
@@ -304,7 +305,7 @@
       '<p class="lead">لكل فصل غرفة بلينك ثابت: تاخده، تبعته على واتساب، والطلبة يدخلوا من غير حساب.</p>' +
       '<section class="card card-accent">' +
       '<button type="button" class="btn btn-primary btn-wide" data-action="enter-default">Open my room</button>' +
-      '<p class="hint-line">' +
+      '<p class="hint-line" dir="ltr">' +
       (defaultRoom()
         ? "Your room is ready. Students join with the link below."
         : "The first press creates your room and remembers it.") +
@@ -321,7 +322,7 @@
       (teacherUi.error ? '<p class="error">' + esc(teacherUi.error) + "</p>" : "") +
       "</form></details>" +
       '<div class="rooms">' +
-      (rooms.length ? rooms.map(roomCard).join("") : '<p class="empty" dir="auto">No class yet. Type a name above and you get a room link right away.</p>') +
+      (rooms.length ? rooms.map(roomCard).join("") : '<p class="empty" dir="ltr">No class yet. Press Open my room, or name a class if you want a separate link.</p>') +
       "</div>" +
       '<ul class="chips">' +
       FEATURES.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") +
