@@ -249,6 +249,20 @@
 
   var teacherUi = { name: "", copied: "", confirming: "", error: "" };
 
+  /* Our own screen recorder. Independent of the room: it captures the screen
+   * and the microphone in the browser and saves a .webm on this device. */
+  var rec = {
+    active: false,
+    startedAt: 0,
+    error: "",
+    recorder: null,
+    chunks: [],
+    display: null,
+    mic: null,
+    audioCtx: null,
+    timer: null
+  };
+
   function roomCard(room) {
     var id = esc(room.id);
     var link = joinUrl(room.id);
@@ -311,6 +325,16 @@
         ? "Your room is ready. Students join with the link below."
         : "The first press creates your room and remembers it.") +
       "</p>" +
+      "</section>" +
+      '<section class="card rec-card">' +
+      '<button type="button" class="btn btn-wide ' + (rec.active ? "btn-danger" : "btn-primary") + '" data-action="' + (rec.active ? "rec-stop" : "rec-start") + '">' +
+      (rec.active ? "Stop recording" : "Record my screen") +
+      "</button>" +
+      (rec.active
+        ? '<p class="rec-live" dir="ltr"><span class="rec-dot" aria-hidden="true"></span>Recording <b id="rec-timer">' + clock(rec.startedAt) + "</b></p>"
+        : "") +
+      '<p class="hint-line" dir="ltr">Records your screen and your voice, so the document you open is in the video. Your browser asks which screen or window to record. The room\'s own Record button only records the participants.</p>' +
+      (rec.error ? '<p class="error" dir="ltr">' + esc(rec.error) + "</p>" : "") +
       "</section>" +
       '<details class="named">' +
       "<summary>Name a class (optional)</summary>" +
@@ -397,6 +421,150 @@
     if (route.view === "join") renderJoin(route.roomId);
     else renderTeacher();
     window.scrollTo(0, 0);
+  }
+
+  function clock(startedAt) {
+    var total = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+    var m = Math.floor(total / 60);
+    var sec = total % 60;
+    return pad(m) + ":" + pad(sec);
+  }
+
+  function pickMimeType() {
+    var options = [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm;codecs=vp8",
+      "video/webm"
+    ];
+    for (var i = 0; i < options.length; i++) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(options[i])) {
+        return options[i];
+      }
+    }
+    return "";
+  }
+
+  function recFail(message) {
+    rec.error = message;
+    rec.active = false;
+    render();
+  }
+
+  function startScreenRecording() {
+    if (rec.active) return;
+    rec.error = "";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      recFail("This browser cannot record the screen. Open the page in Chrome on a computer.");
+      return;
+    }
+    var displayOptions = { video: { frameRate: 30 }, audio: true };
+    navigator.mediaDevices.getDisplayMedia(displayOptions).then(function (display) {
+      rec.display = display;
+      // The microphone is separate from the screen capture; a refusal is not fatal.
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+        .then(function (mic) { rec.mic = mic; }, function () { rec.mic = null; })
+        .then(function () { beginRecording(display); });
+    }).catch(function (err) {
+      if (err && err.name === "NotAllowedError") {
+        recFail("Screen recording was cancelled. Press the button again and pick a screen or window.");
+      } else {
+        recFail("The screen could not be captured: " + ((err && err.name) || "unknown error"));
+      }
+    });
+  }
+
+  function beginRecording(display) {
+    var tracks = display.getVideoTracks().slice();
+    var mixed = [];
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        var ctx = new Ctx();
+        rec.audioCtx = ctx;
+        var dest = ctx.createMediaStreamDestination();
+        if (display.getAudioTracks().length) {
+          ctx.createMediaStreamSource(new MediaStream(display.getAudioTracks())).connect(dest);
+        }
+        if (rec.mic && rec.mic.getAudioTracks().length) {
+          ctx.createMediaStreamSource(rec.mic).connect(dest);
+        }
+        mixed = dest.stream.getAudioTracks();
+      }
+    } catch (e) {
+      mixed = [];
+    }
+    if (!mixed.length) {
+      // No AudioContext: fall back to the raw microphone track.
+      if (rec.mic && rec.mic.getAudioTracks().length) mixed = rec.mic.getAudioTracks().slice();
+    }
+    tracks = tracks.concat(mixed);
+    var stream = new MediaStream(tracks);
+    var mime = pickMimeType();
+    var options = mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : {};
+    try {
+      rec.recorder = new MediaRecorder(stream, options);
+    } catch (e) {
+      recFail("Recording could not start in this browser.");
+      return;
+    }
+    rec.chunks = [];
+    rec.recorder.ondataavailable = function (event) {
+      if (event.data && event.data.size) rec.chunks.push(event.data);
+    };
+    rec.recorder.onstop = function () { finishRecording(); };
+    // Stopping the share from Chrome's own bar ends the recording too.
+    display.getVideoTracks()[0].addEventListener("ended", stopScreenRecording);
+    rec.recorder.start(1000);
+    rec.active = true;
+    rec.startedAt = Date.now();
+    render();
+    if (rec.timer) window.clearInterval(rec.timer);
+    rec.timer = window.setInterval(function () {
+      var el = document.getElementById("rec-timer");
+      if (!el) return;
+      el.textContent = clock(rec.startedAt);
+    }, 1000);
+  }
+
+  function stopScreenRecording() {
+    if (rec.recorder && rec.recorder.state !== "inactive") {
+      rec.recorder.stop();
+    } else {
+      finishRecording();
+    }
+  }
+
+  function finishRecording() {
+    var blob = new Blob(rec.chunks, { type: "video/webm" });
+    rec.chunks = [];
+    releaseRecorderStreams();
+    rec.active = false;
+    if (rec.timer) { window.clearInterval(rec.timer); rec.timer = null; }
+    if (blob.size) {
+      var d = new Date();
+      var name = "elkady-lesson-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" +
+        pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + ".webm";
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      teacherUi.error = "";
+    } else {
+      rec.error = "Nothing was recorded. Try again and let it run for a few seconds.";
+    }
+    render();
+  }
+
+  function releaseRecorderStreams() {
+    if (rec.display) { rec.display.getTracks().forEach(function (t) { t.stop(); }); rec.display = null; }
+    if (rec.mic) { rec.mic.getTracks().forEach(function (t) { t.stop(); }); rec.mic = null; }
+    if (rec.audioCtx) { try { rec.audioCtx.close(); } catch (e) {} rec.audioCtx = null; }
+    rec.recorder = null;
   }
 
   /* The one room he opens with a single press. Its id is stored on this device
@@ -503,6 +671,14 @@
     }
     if (action === "enter-default") {
       openDefaultRoom();
+      return;
+    }
+    if (action === "rec-start") {
+      startScreenRecording();
+      return;
+    }
+    if (action === "rec-stop") {
+      stopScreenRecording();
       return;
     }
     if (!room) return;

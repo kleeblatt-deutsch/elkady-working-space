@@ -462,3 +462,30 @@ details.named summary {
 details.named form {
   margin-top: 0.8rem;
 }
+
+/* Own screen recorder */
+.rec-card {
+  margin-top: 1rem;
+}
+.rec-live {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.7rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #b3121f;
+  direction: ltr;
+}
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c8102e;
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
